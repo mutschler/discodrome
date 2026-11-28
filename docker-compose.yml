@@ -13,6 +13,9 @@ services:
       - DISCORD_TEST_GUILD=${DISCORD_TEST_GUILD}
       - DISCORD_OWNER_ID=${DISCORD_OWNER_ID}
       - BOT_STATUS=${BOT_STATUS}
+      # Optional Audiobookshelf integration: needs both values
+      - ABS_SERVER=${ABS_SERVER}
+      - ABS_TOKEN=${ABS_TOKEN}
       # Web UI: started when WEB_UI_PASSWORD is set, or when WEB_UI_ENABLED=true (then without any login, so a
       # reverse proxy must handle authentication). It must listen on 0.0.0.0 inside the container.
       - WEB_UI_ENABLED=${WEB_UI_ENABLED}

@@ -24,3 +24,7 @@ WEB_UI_PASSWORD: Final[str | None] = os.getenv("WEB_UI_PASSWORD") or None
 WEB_UI_ENABLED: Final[bool] = (os.getenv("WEB_UI_ENABLED") or "").strip().lower() in ("1", "true", "yes", "on")
 WEB_UI_HOST: Final[str] = os.getenv("WEB_UI_HOST") or "127.0.0.1"
 WEB_UI_PORT: Final[int] = int(os.getenv("WEB_UI_PORT") or 8080)
+
+# Optional Audiobookshelf integration (audiobooks). Active only when both values are set.
+ABS_SERVER: Final[str | None] = (os.getenv("ABS_SERVER") or "").strip().rstrip("/") or None
+ABS_TOKEN: Final[str | None] = (os.getenv("ABS_TOKEN") or "").strip() or None

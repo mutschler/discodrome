@@ -11,7 +11,8 @@ import secrets
 from pathlib import Path
 from datetime import timedelta
 
-from util import env
+import audiobookshelf
+from util import env, files
 
 logger = logging.getLogger(__name__)
 
@@ -578,11 +579,15 @@ async def get_album_art_file(cover_id: str, size: int=300) -> str:
     # Return placeholder if cover_id is empty or None
     if not cover_id:
         return "resources/cover_not_found.jpg"
-    
+
+    # Covers of audiobooks come from Audiobookshelf
+    if cover_id.startswith(audiobookshelf.ID_PREFIX):
+        return await audiobookshelf.get_cover(cover_id[len(audiobookshelf.ID_PREFIX):], size)
+
     target_path = f"cache/{cover_id}.jpg"
 
     # Check if the cover art is already cached (TODO: Check for last-modified date?)
-    if os.path.exists(target_path):
+    if files.is_usable(target_path):
         return target_path
 
     cover_params = {
@@ -596,12 +601,11 @@ async def get_album_art_file(cover_id: str, size: int=300) -> str:
     async with await session.get(f"{env.SUBSONIC_SERVER}/rest/getCoverArt", params=params) as response:
         logging.debug("Response: %s", response.content)
         if await check_subsonic_error(response) or response.status != 200:
+            logger.info("Using the placeholder cover for %s (HTTP %s)", cover_id, response.status)
             return "resources/cover_not_found.jpg"
 
-        file = Path(target_path)
-        file.parent.mkdir(exist_ok=True, parents=True)
-        file.write_bytes(await response.read())
-        
+        files.write_atomically(target_path, await response.read())
+
     return target_path
 
 async def get_random_songs(size: int=None, genre: str=None, from_year: int=None, to_year: int=None, music_folder_id: str=None) -> list[Song]:
