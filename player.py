@@ -333,7 +333,7 @@ class Player():
         voice_client.pause()
         self._clock_freeze()
         if self.current_song is not None:
-            await self._set_voice_status(updated_status=f"Paused:{self.current_song.title} by {self.current_song.artist}", voice_client=voice_client)
+            await self._set_voice_status(updated_status=f"Paused: {self.current_song.title} by {self.current_song.artist}", voice_client=voice_client)
         return True
 
     async def resume(self, voice_client: discord.VoiceClient) -> bool:
