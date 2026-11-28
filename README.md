@@ -69,6 +69,7 @@ A Discord music bot that seamlessly streams music from your personal music serve
 6. Navigate to **OAuth2 → URL Generator**
 7. Select the following scopes: `bot`, `applications.commands`
 8. Select bot permissions: `Send Messages`, `Connect`, `Speak`, `Use Voice Activity`, `Read Message History`, `Set Voice Channel Status`
+   > **Note:** `Set Voice Channel Status` is optional. If granted, the bot shows the current track as the voice channel status (e.g. "Currently playing: Title by Artist") and clears it when playback ends. Without it, playback works normally and a warning is logged. Stage channels are not affected.
 9. Copy the generated URL and paste it into your browser to invite the bot to your server
 
 ### Step 2 — Gather Required Information

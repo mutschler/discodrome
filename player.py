@@ -95,7 +95,15 @@ class Player():
         if updated_status is not None:
             updated_status = updated_status[:500]
 
-        await current_channel.edit(status=updated_status)
+        # The status is purely cosmetic, so a failure must never interrupt playback
+        try:
+            await current_channel.edit(status=updated_status)
+        except discord.Forbidden:
+            logger.warning("Cannot set voice channel status: missing 'Set Voice Channel Status' permission")
+        except discord.HTTPException as e:
+            logger.warning("Failed to set voice channel status: %s", e)
+        except Exception as e:
+            logger.error("Unexpected error while setting voice channel status: %s", e)
 
 
     async def stream_track(self, song: Song, voice_client: discord.VoiceClient) -> None:
