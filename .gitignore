@@ -139,3 +139,7 @@ dmypy.json
 
 # Visual Studio Code
 .vscode
+
+# Web UI frontend
+webui/frontend/node_modules/
+webui/frontend/dist/
