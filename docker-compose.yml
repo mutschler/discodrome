@@ -1,6 +1,6 @@
 services:
   discodrome:
-    image: 7eventy7/discodrome:latest
+    image: ghcr.io/mutschler/discodrome:latest
     container_name: discodrome
     restart: unless-stopped
     env_file:

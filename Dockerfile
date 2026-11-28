@@ -1,5 +1,7 @@
-# Stage 1: build the web UI frontend
-FROM node:22-alpine AS webui
+# Stage 1: build the web UI frontend.
+# It always runs on the build machine's own architecture: the compiled files are plain static assets, so there is
+# no need to build them again (slowly, under emulation) for every target platform.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS webui
 
 WORKDIR /build
 

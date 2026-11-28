@@ -5,7 +5,6 @@
 ### Subsonic Compatible Discord Music Bot
 
 [![GitHub issues](https://img.shields.io/github/issues/7eventy7/discodrome.svg)](https://github.com/7eventy7/discodrome/issues)
-[![Docker Pulls](https://img.shields.io/docker/pulls/7eventy7/discodrome.svg)](https://hub.docker.com/r/7eventy7/discodrome)
 [![License](https://img.shields.io/github/license/7eventy7/discodrome.svg)](https://github.com/7eventy7/discodrome/blob/main/LICENSE)
 
 A Discord music bot that seamlessly streams music from your personal music server directly to your voice channels. Works great with Navidrome and other Subsonic-compatible music servers.
@@ -84,11 +83,13 @@ A Discord music bot that seamlessly streams music from your personal music serve
 
 ### Step 3 — Deploy with Docker
 
-Pull the Docker image:
+Pull the Docker image from the GitHub Container Registry:
 
 ```
-docker pull 7eventy7/discodrome:latest
+docker pull ghcr.io/mutschler/discodrome:latest
 ```
+
+Tagged releases are available as `ghcr.io/mutschler/discodrome:<version>` (for example `v1.2.0`), and every push to `main` is published as `unstable`.
 
 Then run the container with the environment variables described in the Configuration section below.
 
