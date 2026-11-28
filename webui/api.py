@@ -203,6 +203,18 @@ def create_app(bot) -> FastAPI:
     def player_of(guild: discord.Guild):
         return data.guild_data(guild.id).player
 
+    def post_in_voice_chat(player, voice_channel, *, only_if_unset: bool = False) -> None:
+        ''' Lets the player post its messages ("Now Playing" and so on) in the chat of the voice channel.
+
+        A Discord command tells the player which text channel to use, but playback started from the web UI has no such command.
+        Without a channel the player stays silent, and it cannot even look up the guild for autoplay. The chat of the voice channel
+        is where the listeners are. A command used later still replaces it with its own channel. '''
+        if only_if_unset and player.channel is not None:
+            return
+        player.channel = voice_channel
+        if not voice_channel.permissions_for(voice_channel.guild.me).send_messages:
+            logger.warning("The bot may not send messages in the chat of the voice channel '%s', player messages will be skipped.", voice_channel.name)
+
     def state_of(guild: discord.Guild) -> dict:
         player = player_of(guild)
         voice_client = get_voice_client(guild)
@@ -269,6 +281,7 @@ def create_app(bot) -> FastAPI:
         except discord.ClientException as err:
             raise HTTPException(409, f"Could not connect to the voice channel: {err}")
 
+        post_in_voice_chat(player_of(guild), channel)
         return state_of(guild)
 
     @app.post("/api/guilds/{guild_id}/leave", dependencies=auth)
@@ -291,6 +304,7 @@ def create_app(bot) -> FastAPI:
         guild = get_guild(guild_id)
         voice_client = require_voice_client(guild)
         player = player_of(guild)
+        post_in_voice_chat(player, voice_client.channel, only_if_unset=True)
 
         if voice_client.is_paused():
             await player.resume(voice_client)
@@ -324,7 +338,9 @@ def create_app(bot) -> FastAPI:
         voice_client = require_voice_client(guild)
         if not (voice_client.is_playing() or voice_client.is_paused()):
             raise HTTPException(409, "No track is playing.")
-        await player_of(guild).skip_track(voice_client)
+        player = player_of(guild)
+        post_in_voice_chat(player, voice_client.channel, only_if_unset=True)
+        await player.skip_track(voice_client)
         return state_of(guild)
 
     @app.post("/api/guilds/{guild_id}/seek", dependencies=auth)

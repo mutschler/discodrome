@@ -164,7 +164,13 @@ class Player():
                 logger.info("Attaching the cover %s (%s bytes) to the message '%s'", thumbnail, os.path.getsize(thumbnail), title)
             except Exception as e:
                 logger.error(f"Failed to attach thumbnail {thumbnail}: {e}")
-        await self.channel.send(file=file, embed=embed)
+        # A message that cannot be posted (for example because the bot may not write in that channel) must never stop the music
+        try:
+            await self.channel.send(file=file, embed=embed)
+        except discord.Forbidden:
+            logger.warning("Cannot post the message '%s' in '%s': the bot is not allowed to send messages there.", title, getattr(self.channel, "name", self.channel))
+        except discord.HTTPException as e:
+            logger.warning("Could not post the message '%s': %s", title, e)
 
     async def _set_voice_status(self, updated_status: str | None, voice_client: discord.VoiceClient) -> None:
         ''' Sets the status of the current voice channel'''
