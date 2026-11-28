@@ -38,7 +38,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 const guild = (id: string) => `/api/guilds/${encodeURIComponent(id)}`;
 
 export const api = {
-  session: () => request<{ ok: boolean; auth_required: boolean }>("GET", "/api/session"),
+  session: () =>
+    request<{ ok: boolean; auth_required: boolean; audiobookshelf: boolean }>("GET", "/api/session"),
   login: (password: string) => request<{ ok: boolean }>("POST", "/api/login", { password }),
   logout: () => request<{ ok: boolean }>("POST", "/api/logout"),
 
@@ -77,8 +78,12 @@ export const api = {
 
 export const coverUrl = (coverId: string) => `/api/cover/${encodeURIComponent(coverId)}`;
 
+/** `m:ss`, or `h:mm:ss` once it reaches an hour (audiobooks often run for many hours) */
 export function formatDuration(seconds: number): string {
-  const minutes = Math.floor(seconds / 60);
-  const rest = Math.floor(seconds % 60);
-  return `${minutes}:${rest.toString().padStart(2, "0")}`;
+  const total = Math.floor(seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = total % 60;
+  const two = (value: number) => value.toString().padStart(2, "0");
+  return hours > 0 ? `${hours}:${two(minutes)}:${two(rest)}` : `${minutes}:${two(rest)}`;
 }

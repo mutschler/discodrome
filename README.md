@@ -22,7 +22,8 @@ A Discord music bot that seamlessly streams music from your personal music serve
 | `/play` | Place a specified track, album, or playlist at the end of the queue and start playing |
 | `/next` | Place a specified track next in the queue and start playing |
 | `/disco` | Play an artist's entire discography |
-| `/queue` | View the current queue |
+| `/book` | Play an audiobook from Audiobookshelf and continue where you stopped (only available when [Audiobookshelf is configured](#audiobooks)) |
+| `/queue` | View the current queue, with the cover of the track that is playing |
 | `/clear` | Clear the current queue |
 | `/shuffle` | Shuffle the current queue |
 | `/skip` | Skip the current track |
@@ -115,6 +116,8 @@ Then run the container with the environment variables described in the Configura
 | `WEB_UI_ENABLED` | Set to `true` to enable the web UI **without** a login, for setups where a reverse proxy handles authentication. Not needed when `WEB_UI_PASSWORD` is set. | No |
 | `WEB_UI_HOST` | Address the web UI listens on. Defaults to `127.0.0.1` (this machine only). Use `0.0.0.0` in Docker. | No |
 | `WEB_UI_PORT` | Port the web UI listens on. Defaults to 8080. | No |
+| `ABS_SERVER` | URL of your [Audiobookshelf](https://www.audiobookshelf.org/) server (include http/https). Together with `ABS_TOKEN` this enables [audiobook playback](#audiobooks). | No |
+| `ABS_TOKEN` | API token of your Audiobookshelf user | No |
 
 ### Web UI
 
@@ -141,6 +144,21 @@ npm run build
 ```
 
 For frontend development run `npm run dev` in the same folder. It proxies API requests to a locally running bot (set `WEB_UI_PORT` if the bot does not use port 8080). Without a build the bot still starts and only the API is available.
+
+### Audiobooks
+
+Besides your music server, Discodrome can play audiobooks from [Audiobookshelf](https://www.audiobookshelf.org/). Set `ABS_SERVER` and `ABS_TOKEN` to enable it; without both values nothing about audiobooks shows up.
+
+To get a token, open Audiobookshelf, go to **Config → Users**, click your user and copy the API token. Only book libraries are used, podcast libraries are ignored.
+
+Use `/book` and pick a book from the suggestions. You can search by title, author or series, and the optional `language` parameter narrows the search down to books in one language (the suggestions list the languages your books are set to; books without a language are left out then). The book is added to the queue like any other track, and the usual commands (`/pause`, `/skip`, `/stop`, ...) work with it:
+
+- **Continue where you stopped:** a book starts at the position Audiobookshelf remembers, also when you listened to it in another app. A book you finished starts from the beginning.
+- **Progress is reported back:** while a book plays, the position and listening time are sent to Audiobookshelf every 30 seconds, and when you pause, skip, stop or the bot leaves the channel. Pauses do not count as listening time.
+- **Books with many files** play from start to finish without a gap in the queue, and the whole book counts as one track.
+- **In the web UI** the search also lists audiobooks (in their own section) once Audiobookshelf is configured. Long books show their times as `h:mm:ss`.
+
+> The bot uses your Audiobookshelf user, so playing a book changes your progress there, just as the Audiobookshelf apps do.
 
 ### Supported Subsonic Servers
 

@@ -62,7 +62,11 @@ export function Search({ onAdd, onError, onUnauthorized }: Props) {
   }, [query, onError, onUnauthorized]);
 
   const nothing =
-    results !== null && !results.songs.length && !results.albums.length && !results.playlists.length;
+    results !== null &&
+    !results.songs.length &&
+    !results.albums.length &&
+    !results.playlists.length &&
+    !results.books.length;
 
   return (
     <section className="panel search">
@@ -107,6 +111,23 @@ export function Search({ onAdd, onError, onUnauthorized }: Props) {
                 title={album.name}
                 meta={`${album.artist}${album.year ? ` · ${album.year}` : ""} · ${album.song_count} songs`}
                 onAdd={(position) => onAdd("album", album.id, position)}
+              />
+            ))}
+          </ul>
+        </>
+      )}
+
+      {results && results.books.length > 0 && (
+        <>
+          <h3>Audiobooks</h3>
+          <ul className="track-list">
+            {results.books.map((book) => (
+              <Hit
+                key={book.id}
+                coverId={book.cover_id}
+                title={book.title}
+                meta={`${book.artist} · ${formatDuration(book.duration)}`}
+                onAdd={(position) => onAdd("book", book.id, position)}
               />
             ))}
           </ul>

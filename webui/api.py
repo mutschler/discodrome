@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+import audiobookshelf
 import data
 import subsonic
 from subsonic import Song
@@ -43,7 +44,7 @@ class JoinBody(BaseModel):
     channel_id: str
 
 class QueueAddBody(BaseModel):
-    type: Literal["track", "album", "playlist"]
+    type: Literal["track", "album", "playlist", "book"]
     id: str = Field(min_length=1, max_length=128)
     position: Literal["end", "next"] = "end"
 
@@ -58,14 +59,28 @@ class QueueMoveBody(BaseModel):
 
 # --- Serialisation --------------------------------------------------------------------------------------------------
 
-def song_json(song: Song) -> dict:
+def song_json(song: Song | audiobookshelf.Audiobook) -> dict:
     return {
         "id": song.song_id,
+        "source": getattr(song, "source", "subsonic"),
         "title": song.title,
         "artist": song.artist,
         "album": song.album,
         "duration": song.duration,
         "cover_id": song.cover_id,
+    }
+
+
+def book_json(book: audiobookshelf.Audiobook) -> dict:
+    ''' A search result. Unlike entries of the queue it carries the id Audiobookshelf knows, which is what adding it needs '''
+    return {
+        "id": book.item_id,
+        "title": book.title,
+        "artist": book.artist,
+        "album": book.album,
+        "duration": book.duration,
+        "cover_id": book.cover_id,
+        "language": book.language,
     }
 
 
@@ -91,6 +106,11 @@ def create_app(bot) -> FastAPI:
     async def subsonic_error(_: Request, exc: subsonic.APIError) -> JSONResponse:
         logger.error("Subsonic API error in web UI request, code %s: %s", exc.errorcode, exc.message)
         return JSONResponse({"error": "The music server returned an error."}, status_code=502)
+
+    @app.exception_handler(audiobookshelf.AudiobookshelfError)
+    async def audiobookshelf_error(_: Request, exc: audiobookshelf.AudiobookshelfError) -> JSONResponse:
+        logger.error("Audiobookshelf error in web UI request: %s", audiobookshelf.mask(exc.message))
+        return JSONResponse({"error": "Audiobookshelf did not answer as expected."}, status_code=502)
 
     @app.exception_handler(aiohttp.ClientError)
     async def upstream_error(_: Request, exc: aiohttp.ClientError) -> JSONResponse:
@@ -157,8 +177,8 @@ def create_app(bot) -> FastAPI:
 
     @app.get("/api/session", dependencies=auth)
     async def session_status() -> dict:
-        # Tells the frontend whether it should offer a login/logout at all
-        return {"ok": True, "auth_required": auth_required()}
+        # Tells the frontend whether it should offer a login/logout at all, and whether audiobooks are available
+        return {"ok": True, "auth_required": auth_required(), "audiobookshelf": audiobookshelf.is_enabled()}
 
     # --- Helpers --------------------------------------------------------------------------------------------------
 
@@ -255,10 +275,11 @@ def create_app(bot) -> FastAPI:
     async def leave(guild_id: str) -> dict:
         guild = get_guild(guild_id)
         voice_client = require_voice_client(guild)
+        player = player_of(guild)
+        await player.shutdown_playback()  # an audiobook reports where it was left
         await voice_client.disconnect()
 
         # Same cleanup as when the bot is left alone in a channel (see MusicCog.on_voice_state_update)
-        player = player_of(guild)
         player.queue.clear()
         player.current_song = None
         return state_of(guild)
@@ -341,6 +362,11 @@ def create_app(bot) -> FastAPI:
             case "playlist":
                 playlist = await subsonic.get_playlist(body.id)
                 songs = playlist.songs if playlist is not None else []
+            case "book":
+                if not audiobookshelf.is_enabled():
+                    raise HTTPException(404, "Audiobookshelf is not configured.")
+                book = await audiobookshelf.get_book(body.id)
+                songs = [book] if book is not None else []
 
         if not songs:
             raise HTTPException(404, f"No {body.type} found.")
@@ -385,9 +411,20 @@ def create_app(bot) -> FastAPI:
 
     # --- Search and cover art -------------------------------------------------------------------------------------
 
+    async def find_books(q: str, language: str | None = None) -> list[dict]:
+        ''' Audiobooks matching the query. A problem with Audiobookshelf must not break the search for music '''
+        if not audiobookshelf.is_enabled():
+            return []
+        try:
+            return [book_json(book) for book in await audiobookshelf.search(q, limit=10, language=language)]
+        except audiobookshelf.AudiobookshelfError as err:
+            logger.warning("Searching Audiobookshelf failed: %s", audiobookshelf.mask(err.message))
+            return []
+
     @app.get("/api/search", dependencies=auth)
-    async def search(q: str = "") -> dict:
+    async def search(q: str = "", language: str | None = None) -> dict:
         q = q.strip()[:100]
+        language = (language or "").strip()[:50] or None   # only narrows down the audiobooks
         playlists = await subsonic.get_user_playlists() or []
         playlists = [
             {
@@ -400,9 +437,12 @@ def create_app(bot) -> FastAPI:
         ]
 
         if not q:
-            return {"songs": [], "albums": [], "playlists": playlists}
+            return {"songs": [], "albums": [], "playlists": playlists, "books": []}
 
-        results = await subsonic.search(q, artist_count=0, album_count=8, song_count=15)
+        results, books = await asyncio.gather(
+            subsonic.search(q, artist_count=0, album_count=8, song_count=15),
+            find_books(q, language),
+        )
         return {
             "songs": [song_json(song) for song in results.songs],
             "albums": [
@@ -411,6 +451,7 @@ def create_app(bot) -> FastAPI:
                 for album in results.albums
             ],
             "playlists": playlists,
+            "books": books,
         }
 
     @app.get("/api/cover/{cover_id}", dependencies=auth)
