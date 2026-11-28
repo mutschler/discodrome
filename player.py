@@ -249,8 +249,8 @@ class Player():
             await self._send("Error", "Not currently connected to a voice channel.")
             return
 
-        # Check if the bot is already playing something
-        if voice_client.is_playing():
+        # Check if the bot is already playing something (a paused track still counts)
+        if voice_client.is_playing() or voice_client.is_paused():
             return
 
         # Check if the queue contains songs
@@ -284,6 +284,24 @@ class Player():
         self.current_song = None
         voice_client.stop()
 
+    async def pause(self, voice_client: discord.VoiceClient) -> bool:
+        ''' Pauses the current track. Returns False if nothing was playing '''
+        if voice_client is None or not voice_client.is_playing():
+            return False
+        voice_client.pause()
+        if self.current_song is not None:
+            await self._set_voice_status(updated_status=f"Paused: {self.current_song.title} by {self.current_song.artist}", voice_client=voice_client)
+        return True
+
+    async def resume(self, voice_client: discord.VoiceClient) -> bool:
+        ''' Resumes a paused track. Returns False if playback was not paused '''
+        if voice_client is None or not voice_client.is_paused():
+            return False
+        voice_client.resume()
+        if self.current_song is not None:
+            await self._set_voice_status(updated_status=f"Currently playing: {self.current_song.title} by {self.current_song.artist}", voice_client=voice_client)
+        return True
+
     async def skip_track(self, voice_client: discord.VoiceClient) -> None:
         ''' Skips the current track and plays the next one in the queue '''
 
@@ -292,8 +310,8 @@ class Player():
             await self._send("Error", "Not currently connected to a voice channel.")
             return
         logger.debug("Skipping track...")
-        # Check if the bot is already playing something
-        if voice_client.is_playing():
+        # Check if the bot is playing something (a paused track can be skipped too)
+        if voice_client.is_playing() or voice_client.is_paused():
             voice_client.stop()
             await self._send("Skipped track")
         else:

@@ -135,6 +135,16 @@ class SysMsg:
         ''' Sends a message indicating the current song was skipped '''
         await __class__.msg(interaction, "Skipped track", ephemeral=True)
 
+    @staticmethod
+    async def paused(interaction: discord.Interaction) -> None:
+        ''' Sends a message indicating playback was paused '''
+        await __class__.msg(interaction, f"{interaction.user.display_name} paused playback")
+
+    @staticmethod
+    async def resumed(interaction: discord.Interaction) -> None:
+        ''' Sends a message indicating playback was resumed '''
+        await __class__.msg(interaction, f"{interaction.user.display_name} resumed playback")
+
 
 class ErrMsg:
     ''' A class for sending error messages '''
@@ -206,6 +216,11 @@ class ErrMsg:
     async def not_playing(interaction: discord.Interaction) -> None:
         ''' Sends an error message indicating nothing is playing '''
         await __class__.msg(interaction, "No track is playing.")
+
+    @staticmethod
+    async def not_paused(interaction: discord.Interaction) -> None:
+        ''' Sends an error message indicating playback is not paused '''
+        await __class__.msg(interaction, "Playback is not paused.")
 
 
 

@@ -27,6 +27,8 @@ A Discord music bot that seamlessly streams music from your personal music serve
 | `/clear` | Clear the current queue |
 | `/shuffle` | Shuffle the current queue |
 | `/skip` | Skip the current track |
+| `/pause` | Pause the current track |
+| `/resume` | Resume the paused track (`/play` without a query does the same) |
 | `/stop` | Stop playing the current track |
 | `/autoplay` | Toggle autoplay |
 | `/playlists` | List available playlists |

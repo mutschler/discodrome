@@ -160,7 +160,7 @@ class MusicCog(commands.Cog):
             await ctx.send("I am not connected to a voice channel.")
             return
 
-        if not voice_client.is_playing():
+        if not (voice_client.is_playing() or voice_client.is_paused()):
             await ctx.send("I am not currently playing anything.")
             return
 
@@ -265,14 +265,20 @@ class MusicCog(commands.Cog):
         if voice_client is None:
             return
 
+        # Get the guild's player
+        player = data.guild_data(interaction.guild_id).player
+        player.channel = interaction.channel
+
+        # Calling /play without a query while paused resumes playback
+        if voice_client.is_paused() and query is None:
+            await player.resume(voice_client)
+            await ui.SysMsg.resumed(interaction)
+            return
+
         # Don't attempt playback if the bot is already playing
         if voice_client.is_playing() and query is None:
             await ui.ErrMsg.already_playing(interaction)
             return
-
-        # Get the guild's player
-        player = data.guild_data(interaction.guild_id).player
-        player.channel = interaction.channel
 
         # Check queue if no query is provided
         if query is None:
@@ -494,8 +500,8 @@ class MusicCog(commands.Cog):
             await ui.ErrMsg.bot_not_in_voice_channel(interaction)
             return
 
-        # Check if the bot is playing music
-        if not voice_client.is_playing():
+        # Check if the bot is playing music (a paused track can be skipped too)
+        if not (voice_client.is_playing() or voice_client.is_paused()):
             await ui.ErrMsg.not_playing(interaction)
             return
 
@@ -506,6 +512,58 @@ class MusicCog(commands.Cog):
     @skip.error
     async def skip_error(self, ctx, error):
         logging.error(f"An error occurred while skipping a track: {error}")
+        await ui.ErrMsg.msg(ctx, f"An unknown error has occurred and has been logged to console. Please contact an administrator. {error}")
+
+
+
+    @app_commands.command(name="pause", description="Pause the current track")
+    async def pause(self, interaction: Interaction) -> None:
+        ''' Pause the current track '''
+
+        voice_client = await self.get_voice_client(interaction)
+
+        if voice_client is None:
+            await ui.ErrMsg.bot_not_in_voice_channel(interaction)
+            return
+
+        player = data.guild_data(interaction.guild_id).player
+        player.channel = interaction.channel
+
+        if not await player.pause(voice_client):
+            await ui.ErrMsg.not_playing(interaction)
+            return
+
+        await ui.SysMsg.paused(interaction)
+
+    @pause.error
+    async def pause_error(self, ctx, error):
+        logging.error(f"An error occurred while pausing playback: {error}")
+        await ui.ErrMsg.msg(ctx, f"An unknown error has occurred and has been logged to console. Please contact an administrator. {error}")
+
+
+
+    @app_commands.command(name="resume", description="Resume the paused track")
+    async def resume(self, interaction: Interaction) -> None:
+        ''' Resume the paused track '''
+
+        voice_client = await self.get_voice_client(interaction)
+
+        if voice_client is None:
+            await ui.ErrMsg.bot_not_in_voice_channel(interaction)
+            return
+
+        player = data.guild_data(interaction.guild_id).player
+        player.channel = interaction.channel
+
+        if not await player.resume(voice_client):
+            await ui.ErrMsg.not_paused(interaction)
+            return
+
+        await ui.SysMsg.resumed(interaction)
+
+    @resume.error
+    async def resume_error(self, ctx, error):
+        logging.error(f"An error occurred while resuming playback: {error}")
         await ui.ErrMsg.msg(ctx, f"An unknown error has occurred and has been logged to console. Please contact an administrator. {error}")
 
 
@@ -542,7 +600,7 @@ class MusicCog(commands.Cog):
         logger.debug(f"Voice client: {voice_client}")
         if voice_client:
             logger.debug(f"Is playing: {voice_client.is_playing()}")
-        if voice_client is not None and not voice_client.is_playing():
+        if voice_client is not None and not (voice_client.is_playing() or voice_client.is_paused()):
             player = data.guild_data(interaction.guild_id).player
             player.channel = interaction.channel
 
