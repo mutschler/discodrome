@@ -462,8 +462,13 @@ class MusicCog(commands.Cog):
         if output == "":
             output = "Queue is empty!"
 
+        # A text list cannot show a picture for every line, so the message shows the cover of the track
+        # that is playing (or, if nothing is, the one that comes next)
+        featured = data.guild_data(interaction.guild_id).player.current_song or (queue[0] if queue else None)
+        cover = await subsonic.get_album_art_file(featured.cover_id) if featured is not None else None
+
         # Show the user their queue
-        await ui.SysMsg.msg(interaction, "Queue", output)
+        await ui.SysMsg.msg(interaction, "Queue", output, cover)
 
     @show_queue.error
     async def show_queue_error(self, ctx, error):

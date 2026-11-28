@@ -1,7 +1,9 @@
 import discord
 import logging
 import asyncio
+import os
 
+from audiobookshelf import Audiobook
 from subsonic import Song, Album, Playlist, get_album_art_file
 
 logger = logging.getLogger(__name__)
@@ -32,8 +34,9 @@ class SysMsg:
             try:
                 file = discord.File(thumbnail, filename="image.png")
                 embed.set_thumbnail(url="attachment://image.png")
+                logger.info("Attaching the cover %s (%s bytes) to the message '%s'", thumbnail, os.path.getsize(thumbnail), header)
             except Exception as e:
-                logger.error(f"Failed to attach thumbnail: {e}")
+                logger.error(f"Failed to attach thumbnail {thumbnail}: {e}")
                 # Continue without the thumbnail
 
         # Attempt to send the message, up to 3 times
@@ -107,6 +110,13 @@ class SysMsg:
         desc = f"**{album.name}** - *{album.artist}*\n{album.song_count} songs ({album.duration} seconds)"
         cover_art = await get_album_art_file(album.cover_id)
         await __class__.msg(interaction, f"{interaction.user.display_name} added album to queue", desc, cover_art)
+
+    @staticmethod
+    async def added_book_to_queue(interaction: discord.Interaction, book: Audiobook) -> None:
+        ''' Sends a message indicating the selected audiobook was added to queue '''
+        desc = f"**{book.title}** - *{book.artist}*\n{book.album} ({book.duration_printable})"
+        cover_art = await get_album_art_file(book.cover_id)
+        await __class__.msg(interaction, f"{interaction.user.display_name} added audiobook to queue", desc, cover_art)
 
     @staticmethod
     async def added_playlist_to_queue(interaction: discord.Interaction, playlist: Playlist) -> None:
