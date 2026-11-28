@@ -751,6 +751,24 @@ async def list_albums(
 
 
 
+async def get_song(id: str) -> Song:
+    ''' Request a single song from the subsonic API '''
+
+    params = _get_auth_params() | {"id": id}
+
+    session = await get_session()
+    async with await session.get(f"{env.SUBSONIC_SERVER}/rest/getSong.view", params=params) as response:
+        response.raise_for_status()
+        song_data = await response.json()
+        if await check_subsonic_error(song_data):
+            return None
+
+    try:
+        return Song(song_data["subsonic-response"]["song"])
+    except Exception as e:
+        logger.error("Failed to parse song data: %s", e)
+        return None
+
 async def get_album(id: str) -> Album:
     ''' Request an album from the subsonic API '''
 

@@ -17,3 +17,10 @@ SUBSONIC_AUTH_MODE: Final[str] = os.getenv("SUBSONIC_AUTH_MODE")
 BOT_STATUS: Final[str] = os.getenv("BOT_STATUS")
 BOT_PREFIX: Final[str] = os.getenv("BOT_PREFIX")
 BOT_SEARCH_SUGGESTION_COUNT: Final[int] = int(os.getenv("BOT_SEARCH_SUGGESTION_COUNT", 5))
+
+# Optional web UI. It is started when WEB_UI_PASSWORD is set, or when WEB_UI_ENABLED is true.
+# Without a password there is no login at all, so authentication must be handled by a reverse proxy.
+WEB_UI_PASSWORD: Final[str | None] = os.getenv("WEB_UI_PASSWORD") or None
+WEB_UI_ENABLED: Final[bool] = (os.getenv("WEB_UI_ENABLED") or "").strip().lower() in ("1", "true", "yes", "on")
+WEB_UI_HOST: Final[str] = os.getenv("WEB_UI_HOST") or "127.0.0.1"
+WEB_UI_PORT: Final[int] = int(os.getenv("WEB_UI_PORT") or 8080)

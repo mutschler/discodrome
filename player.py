@@ -2,6 +2,7 @@
 
 import asyncio
 import discord
+import time
 
 import data
 import logging
@@ -15,12 +16,20 @@ class Player():
     def __init__(self) -> None:
         self._data = {
             "current-song": None,
-            "current-position": 0,
             "queue": [],
             "channel": None,
         }
         self._player_loop = None
         self._stopped = False
+
+        # Every stream_track() call gets its own generation. The "playback finished" callback of an older
+        # generation is stale (the track was replaced, e.g. by a seek) and must not touch the queue.
+        self._generation = 0
+
+        # Playback position clock: where the current ffmpeg process started within the song, and when it
+        # was last (re)started. `_resumed_at` is None while paused or when nothing is playing.
+        self._position_offset = 0.0
+        self._resumed_at: float | None = None
 
     @property
     def current_song(self) -> Song:
@@ -30,16 +39,36 @@ class Player():
     @current_song.setter
     def current_song(self, song: Song) -> None:
         self._data["current-song"] = song
+        # A different song starts at the beginning; the clock runs once its stream actually starts
+        self._position_offset = 0.0
+        self._resumed_at = None
 
     @property
-    def current_position(self) -> int:
-        ''' The current position for the current song, in seconds. '''
-        return self._data["current-position"]
+    def current_position(self) -> float:
+        ''' The current position within the current song, in seconds. '''
+        song = self.current_song
+        if song is None:
+            return 0.0
+        position = self._position_offset
+        if self._resumed_at is not None:
+            position += time.monotonic() - self._resumed_at
+        return max(0.0, min(position, float(song.duration)))
 
-    @current_position.setter
-    def current_position(self, position: int) -> None:
-        ''' Set the current position for the current song, in seconds. '''
-        self._data["current-position"] = position
+    def _clock_start(self, offset: float) -> None:
+        ''' Starts the position clock at `offset` seconds '''
+        self._position_offset = float(offset)
+        self._resumed_at = time.monotonic()
+
+    def _clock_freeze(self) -> None:
+        ''' Stops the position clock, keeping the current position '''
+        if self._resumed_at is not None:
+            self._position_offset += time.monotonic() - self._resumed_at
+            self._resumed_at = None
+
+    def _clock_resume(self) -> None:
+        ''' Lets a frozen position clock run again '''
+        if self._resumed_at is None:
+            self._resumed_at = time.monotonic()
 
     @property
     def queue(self) -> list[Song]:
@@ -106,8 +135,10 @@ class Player():
             logger.error("Unexpected error while setting voice channel status: %s", e)
 
 
-    async def stream_track(self, song: Song, voice_client: discord.VoiceClient) -> None:
-        ''' Streams a track from the Subsonic server to a connected voice channel, and updates guild data accordingly '''
+    async def stream_track(self, song: Song, voice_client: discord.VoiceClient, start: int = 0) -> None:
+        ''' Streams a track from the Subsonic server to a connected voice channel, and updates guild data accordingly.
+
+        `start` is the position in seconds to begin playback at (used for seeking). '''
 
         # Make sure the voice client is available and connected
         if voice_client is None:
@@ -126,9 +157,11 @@ class Player():
             return
 
         # Get the stream from the Subsonic server, using the provided song's ID
-        ffmpeg_options = {"before_options": "-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5",
+        # -ss has to come before -i so that ffmpeg seeks in the input instead of decoding up to that point
+        seek_option = f"-ss {int(start)} " if start > 0 else ""
+        ffmpeg_options = {"before_options": f"{seek_option}-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5",
                            "options": "-filter:a volume=replaygain=track"}
-        
+
         try:
             stream_url = await stream(song.song_id)
             if not stream_url:
@@ -151,7 +184,15 @@ class Player():
         self.player_loop = loop
 
         # Handle playback finished
+        self._generation += 1
+        generation = self._generation
+
         async def playback_finished(error):
+            # A newer stream has replaced this one (seek): leave status, clock and queue alone
+            if generation != self._generation:
+                logger.debug("Ignoring the end of a replaced stream.")
+                return
+
             #Reset the status
             await self._set_voice_status(updated_status=None, voice_client=voice_client)
             if error:
@@ -186,7 +227,8 @@ class Player():
                     return
                 await self._set_voice_status(updated_status=f"Currently playing: {song.title} by {song.artist}", voice_client=voice_client)
                 voice_client.play(audio_src, after=lambda e: loop.create_task(playback_finished(e)))
-                logger.info(f"Started playing: {song.title} by {song.artist}")
+                self._clock_start(start)
+                logger.info(f"Started playing: {song.title} by {song.artist}" + (f" (from {int(start)}s)" if start > 0 else ""))
                 return  # Success, exit the function
             except discord.ClientException as e:
                 logger.error(f"Discord client exception while playing audio (attempt {attempt+1}): {e}")
@@ -289,8 +331,9 @@ class Player():
         if voice_client is None or not voice_client.is_playing():
             return False
         voice_client.pause()
+        self._clock_freeze()
         if self.current_song is not None:
-            await self._set_voice_status(updated_status=f"Paused: {self.current_song.title} by {self.current_song.artist}", voice_client=voice_client)
+            await self._set_voice_status(updated_status=f"Paused:{self.current_song.title} by {self.current_song.artist}", voice_client=voice_client)
         return True
 
     async def resume(self, voice_client: discord.VoiceClient) -> bool:
@@ -298,8 +341,32 @@ class Player():
         if voice_client is None or not voice_client.is_paused():
             return False
         voice_client.resume()
+        self._clock_resume()
         if self.current_song is not None:
             await self._set_voice_status(updated_status=f"Currently playing: {self.current_song.title} by {self.current_song.artist}", voice_client=voice_client)
+        return True
+
+    async def seek(self, voice_client: discord.VoiceClient, seconds: float) -> bool:
+        ''' Jumps to a position within the current track. Returns False if nothing is playing.
+
+        discord.py cannot seek, so the stream is restarted with ffmpeg beginning at the new position. A paused
+        track stays paused. '''
+
+        song = self.current_song
+        if voice_client is None or song is None or not (voice_client.is_playing() or voice_client.is_paused()):
+            return False
+
+        was_paused = voice_client.is_paused()
+        target = int(max(0, min(seconds, song.duration - 1)))
+
+        # Replace the stream. Bumping the generation first makes the end of the old stream a no-op,
+        # otherwise it would advance the queue to the next track.
+        self._generation += 1
+        voice_client.stop()
+        await self.stream_track(song, voice_client, start=target)
+
+        if was_paused and voice_client.is_playing():
+            await self.pause(voice_client)
         return True
 
     async def skip_track(self, voice_client: discord.VoiceClient) -> None:
