@@ -73,7 +73,11 @@ class DiscodromeClient(commands.Bot):
         await self.sync_command_tree()
 
         loop = asyncio.get_running_loop()
-        loop.add_signal_handler(signal.SIGTERM, lambda: asyncio.ensure_future(self._on_sigterm()))
+        try:
+            loop.add_signal_handler(signal.SIGTERM, lambda: asyncio.ensure_future(self._on_sigterm()))
+        except NotImplementedError:
+            # Not supported on Windows event loops; graceful SIGTERM shutdown is unavailable there
+            logger.debug("SIGTERM handler not supported on this platform, skipping.")
 
     async def _on_sigterm(self) -> None:
         ''' Graceful shutdown on SIGTERM. '''
