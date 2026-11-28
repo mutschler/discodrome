@@ -813,9 +813,10 @@ class MusicCog(commands.Cog):
             
             # Check again if there are still no users in the voice channel
             if len(voice_client.channel.members) == 1:
-                # Disconnect the bot and clear the queue
-                await voice_client.disconnect()
+                # Disconnect the bot and clear the queue (an audiobook reports where it was left first)
                 player = data.guild_data(member.guild.id).player
+                await player.shutdown_playback()
+                await voice_client.disconnect()
                 player.queue.clear()
                 player.current_song = None
                 logger.info("The bot has disconnected and cleared the queue as there are no users in the voice channel.")

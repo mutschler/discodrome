@@ -54,6 +54,10 @@ def guild_data(guild_id: int) -> GuildData:
     _guild_data_instances[guild_id] = data
     return _guild_data_instances[guild_id]
 
+def all_players() -> list[Player]:
+    ''' All players that exist right now (one for every guild that has been used) '''
+    return [guild.player for guild in _guild_data_instances.values()]
+
 
 # Guild properties
 class AutoplayMode(Enum):

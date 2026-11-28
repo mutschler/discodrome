@@ -8,6 +8,7 @@ logger = logging.getLogger(__name__)
 
 from discord.ext import commands
 
+import audiobookshelf
 import data
 
 from util import env
@@ -82,8 +83,12 @@ class DiscodromeClient(commands.Bot):
     async def _on_sigterm(self) -> None:
         ''' Graceful shutdown on SIGTERM. '''
         logger.debug("Beginning graceful shutdown...")
+        # Tell Audiobookshelf where the audiobooks were left before the connection goes away
+        for player in data.all_players():
+            await player.shutdown_playback()
         data.save_guild_properties_to_disk()
         await close_session()
+        await audiobookshelf.close_http_session()
         logger.info("Discodrome shutdown complete.")
         await self.close()
 
