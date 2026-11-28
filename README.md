@@ -110,6 +110,36 @@ Then run the container with the environment variables described in the Configura
 | `BOT_STATUS` | Custom status message for the bot | No |
 | `BOT_PREFIX` | Command prefix for the bot. If unset, prefix commands can still be used with an @mention. An empty string will cause all messages to be interpreted as commands. | No |
 | `BOT_SEARCH_SUGGESTION_COUNT` | Number of items to display in the autocomplete menu. Defaults to 5. | No |
+| `WEB_UI_PASSWORD` | Enables the [web UI](#web-ui) and sets its login password. | No |
+| `WEB_UI_ENABLED` | Set to `true` to enable the web UI **without** a login, for setups where a reverse proxy handles authentication. Not needed when `WEB_UI_PASSWORD` is set. | No |
+| `WEB_UI_HOST` | Address the web UI listens on. Defaults to `127.0.0.1` (this machine only). Use `0.0.0.0` in Docker. | No |
+| `WEB_UI_PORT` | Port the web UI listens on. Defaults to 8080. | No |
+
+### Web UI
+
+Discodrome can serve a small web interface next to the bot. It lets you search your library, build the queue (including drag & drop reordering), control playback (play, pause, skip, stop) and send the bot into a voice channel or let it leave.
+
+To enable it, set `WEB_UI_PASSWORD` and open `http://127.0.0.1:8080`. In Docker, also set `WEB_UI_HOST=0.0.0.0` and publish the port (`-p 8080:8080`). The official `docker-compose.yml` already maps it.
+
+> **Security:** The password and session cookie are sent unencrypted over plain HTTP. Do not expose the web UI to the internet directly. Put it behind a reverse proxy that provides HTTPS, or keep it on a trusted network.
+
+#### Authentication through a reverse proxy
+
+If your reverse proxy already authenticates users (Authelia, Authentik, oauth2-proxy, basic auth, ...), leave `WEB_UI_PASSWORD` unset and set `WEB_UI_ENABLED=true` instead. The web UI then has no login of its own and the login screen and log out button are hidden.
+
+> **Warning:** Without a password **anyone who can reach the port can control the bot**. The proxy must be the only way in: keep `WEB_UI_HOST` on `127.0.0.1`, or in Docker do not publish the port and let the proxy reach the container over a private Docker network. The bot logs a warning on startup when it runs without a password.
+
+State-changing requests are rejected when their `Origin` header does not match the `Host` (or `X-Forwarded-Host`) header, so the proxy must pass one of them on unchanged.
+
+Running from source needs the frontend to be built once (Node.js 20 or newer):
+
+```
+cd webui/frontend
+npm ci
+npm run build
+```
+
+For frontend development run `npm run dev` in the same folder. It proxies API requests to a locally running bot (set `WEB_UI_PORT` if the bot does not use port 8080). Without a build the bot still starts and only the API is available.
 
 ### Supported Subsonic Servers
 
