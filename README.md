@@ -4,8 +4,8 @@
 
 ### Subsonic Compatible Discord Music Bot
 
-[![GitHub issues](https://img.shields.io/github/issues/7eventy7/discodrome.svg)](https://github.com/7eventy7/discodrome/issues)
-[![License](https://img.shields.io/github/license/7eventy7/discodrome.svg)](https://github.com/7eventy7/discodrome/blob/main/LICENSE)
+[![GitHub issues](https://img.shields.io/github/issues/mutschler/discodrome.svg)](https://github.com/mutschler/discodrome/issues)
+[![License](https://img.shields.io/github/license/mutschler/discodrome.svg)](https://github.com/mutschler/discodrome/blob/main/LICENSE)
 
 A Discord music bot that seamlessly streams music from your personal music server directly to your voice channels. Works great with Navidrome and other Subsonic-compatible music servers.
 
@@ -196,7 +196,7 @@ Contributions are welcome. This includes:
 - Submitting fixes
 - Adding new features
 
-Please check the [GitHub Issues](https://github.com/7eventy7/discodrome/issues) page before submitting new ones.
+Please check the [GitHub Issues](https://github.com/mutschler/discodrome/issues) page before submitting new ones.
 
 ---
 
@@ -213,5 +213,5 @@ This project is a fork of [Submeister](https://github.com/Gimzie/submeister) by 
 ---
 
 <div align="center">
-Forked with care by <a href="https://github.com/7eventy7">7eventy7</a>
+Forked with care by <a href="https://github.com/mutschler">mutschler</a>
 </div>
