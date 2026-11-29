@@ -123,6 +123,21 @@ Then run the container with the environment variables described in the Configura
 
 Discodrome can serve a small web interface next to the bot. It lets you search your library, build the queue (including drag & drop reordering), control playback (play, pause, skip, stop) and send the bot into a voice channel or let it leave.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/webui-light.jpg">
+    <img src="docs/webui-dark.jpg" alt="The Discodrome web UI with the player, the queue and a search" width="860">
+  </picture>
+</p>
+
+It follows the light or dark setting of your system and works on a phone too:
+
+<p align="center">
+  <img src="docs/webui-phone-dark.png" alt="The web UI on a phone, dark theme" width="260">
+  &nbsp;&nbsp;
+  <img src="docs/webui-phone-light.png" alt="The web UI on a phone, light theme" width="260">
+</p>
+
 To enable it, set `WEB_UI_PASSWORD` and open `http://127.0.0.1:8080`. In Docker, also set `WEB_UI_HOST=0.0.0.0` and publish the port (`-p 8080:8080`). The official `docker-compose.yml` already maps it.
 
 > **Security:** The password and session cookie are sent unencrypted over plain HTTP. Do not expose the web UI to the internet directly. Put it behind a reverse proxy that provides HTTPS, or keep it on a trusted network.
